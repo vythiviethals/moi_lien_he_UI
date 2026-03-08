@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô phỏng đường ông nước bí ẩn</title>
+    
+    <style>
+        /* ================= CSS THUẦN ================= */
+        :root {
+            --bg-body: #f8fafc;
+            --text-main: #334155;
+            --text-muted: #64748b;
+            --panel-bg: #0f172a;
+            --panel-inner: #1e293b;
+            --panel-border: #475569;
+            --blue: #3b82f6;
+            --blue-light: #93c5fd;
+            --orange: #f97316;
+            --orange-light: #fdba74;
+            --green: #4ade80;
+            --red: #ef4444;
+            --yellow: #fbbf24;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg-body); color: var(--text-main); line-height: 1.5; padding: 20px; }
+        .container { max-width: 1024px; margin: 0 auto; }
+
+        /* Typography */
+        .header-title { text-align: center; color: #2563eb; font-size: 2.2rem; font-weight: 800; margin-bottom: 10px; text-transform: uppercase; }
+        .header-desc { text-align: center; color: var(--text-muted); font-size: 1.1rem; max-width: 800px; margin: 0 auto 40px auto; }
+        
+        /* Layout Panels */
+        .simulation-panel { background: var(--panel-bg); border-radius: 16px; padding: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); margin-bottom: 40px; }
+        .sim-title { text-align: center; color: var(--blue-light); font-size: 1.5rem; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .sim-subtitle { text-align: center; color: #94a3b8; font-size: 0.9rem; margin-bottom: 24px; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr; gap: 24px; }
+        @media (min-width: 768px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+        
+        .control-box, .display-box { background: var(--panel-inner); border: 1px solid var(--panel-border); border-radius: 12px; padding: 24px; }
+        .display-box { display: flex; flex-direction: column; position: relative; overflow: hidden; }
+
+        /* Controls */
+        .slider-group { margin-bottom: 24px; }
+        .slider-group.border-top { border-top: 1px solid var(--panel-border); padding-top: 24px; }
+        .slider-label { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; font-weight: 600; }
+        .slider-label.blue { color: var(--blue-light); }
+        .slider-label.orange { color: var(--orange-light); }
+        .val-text { font-size: 1.5rem; font-weight: bold; }
+        .val-text.blue { color: var(--blue); }
+        .val-text.orange { color: var(--orange); }
+        
+        input[type=range] { width: 100%; height: 8px; border-radius: 4px; background: #334155; outline: none; cursor: pointer; }
+        .slider-blue { accent-color: var(--blue); }
+        .slider-orange { accent-color: var(--orange); }
+        .range-hints { display: flex; justify-content: space-between; font-size: 0.75rem; color: #94a3b8; margin-top: 8px; }
+
+        /* Ammeter */
+        .ampe-box { background: var(--panel-bg); border: 2px solid rgba(74, 222, 128, 0.4); border-radius: 8px; padding: 16px; text-align: center; box-shadow: 0 0 15px rgba(74, 222, 128, 0.15); position: relative; z-index: 10; }
+        .ampe-title { color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; font-weight: bold; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 5px; }
+        .ampe-value { font-family: monospace; font-size: 3rem; font-weight: bold; color: var(--green); text-shadow: 0 0 8px rgba(74, 222, 128, 0.4); }
+
+        /* Water Pipe */
+        .pipe-wrapper { height: 60px; background: #334155; border-radius: 30px; margin: 30px 0; border-top: 4px solid var(--panel-border); border-bottom: 4px solid var(--panel-border); position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; z-index: 10; }
+        .bottleneck { position: absolute; height: 100%; background: var(--panel-inner); border-left: 4px solid rgba(249, 115, 22, 0.5); border-right: 4px solid rgba(249, 115, 22, 0.5); z-index: 20; display: flex; align-items: center; justify-content: center; transition: width 0.3s; }
+        .bottleneck span { font-size: 10px; color: var(--orange); font-weight: bold; opacity: 0.6; }
+        .water-container { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.6; }
+        
+        @keyframes flowRight { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+        .water-particle { position: absolute; height: 8px; width: 32px; background: var(--blue); border-radius: 4px; box-shadow: 0 0 10px rgba(59, 130, 246, 0.8); animation: flowRight linear infinite; }
+
+        /* Bulb */
+        .bulb-container { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; z-index: 10; margin-top: auto; }
+        .bulb-glow { position: absolute; inset: 0; border-radius: 50%; filter: blur(20px); transition: all 0.3s; }
+        .bulb-svg { position: relative; transition: all 0.3s; z-index: 2; }
+        .bulb-status { margin-top: 15px; height: 30px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 1.1rem; }
+        
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .status-off { color: #64748b; font-weight: normal; }
+        .status-on { color: var(--yellow); animation: pulse 1.5s infinite; text-shadow: 0 0 5px rgba(251, 191, 36, 0.5); }
+        .status-danger { color: var(--red); animation: bounce 0.8s infinite; display: flex; align-items: center; gap: 6px; }
+
+        /* STEM Activity */
+        .stem-header { font-size: 1.5rem; color: #1e293b; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; font-weight: bold; }
+        .card { border: 1px solid #e2e8f0; border-radius: 12px; margin-bottom: 16px; background: #fff; overflow: hidden; transition: all 0.3s; }
+        .card.active { border-color: var(--blue); box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.1); }
+        
+        .card-btn { width: 100%; text-align: left; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; font-weight: bold; background: #fff; color: var(--text-main); border: none; cursor: pointer; font-size: 1rem; }
+        .card.active .card-btn { background: #eff6ff; color: #1e40af; }
+        
+        .card-badge { width: 32px; height: 32px; border-radius: 50%; background: #e2e8f0; color: #475569; display: flex; align-items: center; justify-content: center; font-size: 14px; margin-right: 12px; }
+        .card.active .card-badge { background: var(--blue); color: #fff; }
+        
+        .card-title-wrap { display: flex; align-items: center; }
+        
+        .icon-up { display: none; color: var(--blue); }
+        .icon-down { display: block; color: #94a3b8; }
+        .card.active .icon-up { display: block; }
+        .card.active .icon-down { display: none; }
+
+        .card-content { padding: 24px; border-top: 1px solid #e2e8f0; display: none; }
+        .card.active .card-content { display: block; }
+
+        /* Task & Forms */
+        .task-box { padding: 16px; border-radius: 8px; margin-bottom: 16px; }
+        .task-box.blue { background: #eff6ff; border: 1px solid #dbeafe; }
+        .task-box.orange { background: #fff7ed; border: 1px solid #ffedd5; }
+        
+        select, input[type=number] { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; outline: none; font-family: inherit; font-size: 0.9rem; width: 100%; }
+        select:focus, input[type=number]:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        
+        /* Tables */
+        .table-responsive { overflow-x: auto; margin-bottom: 20px; }
+        table { width: 100%; border-collapse: collapse; min-width: 500px; }
+        th, td { border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; }
+        th { font-weight: bold; }
+        .table-a th { background: #dbeafe; color: #1e40af; }
+        .table-b th { background: #ffedd5; color: #9a3412; }
+        tr:hover { background: #f8fafc; }
+        .text-center { text-align: center; }
+
+        /* Buttons */
+        .btn { padding: 10px 20px; border-radius: 8px; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+        .btn-blue { background: var(--blue); color: #fff; } .btn-blue:hover { background: #2563eb; }
+        .btn-green { background: #16a34a; color: #fff; } .btn-green:hover { background: #15803d; }
+        .btn-light-blue { background: #dbeafe; color: #1d4ed8; } .btn-light-blue:hover { background: #bfdbfe; }
+        .btn-light-orange { background: #ffedd5; color: #c2410c; } .btn-light-orange:hover { background: #fed7aa; }
+        
+        /* Charts */
+        .chart-wrapper { margin-top: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; display: none; }
+        .chart-wrapper.show { display: block; }
+        canvas { width: 100%; height: 300px; background: #fafafa; border: 1px solid #f1f5f9; border-radius: 4px; display: block; }
+        .fit-equation { text-align: center; font-weight: bold; margin-top: 15px; font-size: 0.95rem; }
+        .fit-equation.blue { color: #1d4ed8; }
+        .fit-equation.orange { color: #c2410c; }
+
+        /* Result Box */
+        .result-box { background: #ecfdf5; border-left: 4px solid var(--green); padding: 24px; border-radius: 0 8px 8px 0; }
+        .result-title { font-size: 1.25rem; font-weight: bold; color: #065f46; margin-bottom: 16px; }
+        .result-list { list-style: none; margin-bottom: 24px; }
+        .result-list li { margin-bottom: 12px; display: flex; gap: 10px; }
+        .check-icon { color: var(--green); font-weight: bold; }
+        .formula-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; text-align: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
+        .formula-text { font-size: 2.5rem; font-family: serif; font-weight: bold; color: var(--text-main); }
+        
+        /* Utility */
+        .flex { display: flex; } .items-center { align-items: center; } .gap-2 { gap: 8px; } .justify-end { justify-content: flex-end; } .mt-4 { margin-top: 16px; } .mb-4 { margin-bottom: 16px; } .text-blue { color: var(--blue); font-weight: bold; } .text-orange { color: var(--orange); font-weight: bold; } .text-green { color: var(--green); font-family: monospace; font-weight: bold; font-size: 1.1rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        
+        <!-- Header -->
+        <div class="header-title">THÍ NGHIỆM MÔ PHỎNG ĐƯỜNG ỐNG NƯỚC BÍ ẨN</div>
+        <p class="header-desc">
+            Hãy đóng vai một kĩ sư điện, điều khiển bơm và van nước để thắp sáng bóng đèn, từ đó tự mình tìm ra <strong> Mối liên hệ giữa U & I</strong>
+        </p>
+
+        <!-- Simulation Panel -->
+        <div class="simulation-panel">
+            <div class="sim-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+                KHU VỰC THÍ NGHIỆM ẢO
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            </div>
+            <div class="sim-subtitle">Hãy tưởng tượng dòng điện như dòng nước. Kéo các thanh trượt để quan sát sự thay đổi!</div>
+
+            <div class="grid-2">
+                <!-- Cột 1: Điều khiển -->
+                <div class="control-box">
+                    <!-- U Slider -->
+                    <div class="slider-group">
+                        <div class="slider-label blue">
+                            <span class="flex items-center gap-2">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                                Hiệu điện thế (U) / <i>Sức bơm</i>
+                            </span>
+                            <span id="voltage-display" class="val-text blue">6 V</span>
+                        </div>
+                        <input type="range" id="voltage-slider" class="slider-blue" min="0" max="12" step="1" value="6" />
+                        <div class="range-hints">
+                            <span>0V (Tắt)</span>
+                            <span>12V (Bơm mạnh)</span>
+                        </div>
+                    </div>
+
+                    <!-- R Slider -->
+                    <div class="slider-group border-top">
+                        <div class="slider-label orange">
+                            <span class="flex items-center gap-2">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                Điện trở (R) / <i>Độ hẹp ống</i>
+                            </span>
+                            <span id="resistance-display" class="val-text orange">5 &Omega;</span>
+                        </div>
+                        <input type="range" id="resistance-slider" class="slider-orange" min="1" max="24" step="1" value="5" />
+                        <div class="range-hints">
+                            <span>1 &Omega; (Rộng)</span>
+                            <span>24 &Omega; (Hẹp)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cột 2: Hiển thị -->
+                <div class="display-box">
+                    
+                    <!-- Ampe kế -->
+                    <div class="ampe-box">
+                        <div class="ampe-title">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                            Ampe kế (Đo I)
+                        </div>
+                        <div id="current-display" class="ampe-value">1.20 A</div>
+                    </div>
+
+                    <!-- Ống nước -->
+                    <div class="pipe-wrapper">
+                        <div id="pipe-bottleneck" class="bottleneck" style="width: 85%;">
+                            <span>R</span>
+                        </div>
+                        <div id="water-container" class="water-container"></div>
+                    </div>
+
+                    <!-- Bóng đèn -->
+                    <div class="bulb-container">
+                        <div style="position: relative;">
+                            <div id="bulb-glow" class="bulb-glow"></div>
+                            <svg id="bulb-svg" width="80" height="80" viewBox="0 0 24 24" fill="transparent" stroke="#475569" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="bulb-svg">
+                                <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1.3.5 2.6 1.5 3.5.8.8 1.3 1.5 1.5 2.5"></path>
+                                <path d="M9 18h6"></path>
+                                <path d="M10 22h4"></path>
+                            </svg>
+                        </div>
+                        <!-- Cập nhật thêm phần hiển thị trạng thái bóng đèn sinh động hơn -->
+                        <div id="bulb-status" class="bulb-status"></div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Hoạt động STEM -->
+        <div>
+            <div class="stem-header">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                HỒ SƠ NHIỆM VỤ STEM
+            </div>
+
+            <!-- Bước 1 -->
+            <div id="step-1-card" class="card active">
+                <button onclick="toggleStep(1)" class="card-btn">
+                    <span class="card-title-wrap">
+                        <span class="card-badge">1</span> Dự đoán kết quả (Trước thí nghiệm)
+                    </span>
+                    <svg class="icon-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                    <svg class="icon-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="card-content">
+                    <p style="margin-bottom: 15px; color: #64748b; font-style: italic;">Hãy suy nghĩ như một nhà khoa học và điền dự đoán của em trước khi chạm vào bảng điều khiển phía trên.</p>
+                    
+                    <div class="task-box blue">
+                        <p style="font-weight: bold; margin-bottom: 8px;">1. Khi giữ nguyên Điện trở (độ hẹp), nếu tăng Hiệu điện thế (sức bơm), Cường độ (lượng nước) sẽ:</p>
+                        <select style="max-width: 250px;">
+                            <option value="">-- Chọn dự đoán --</option>
+                            <option value="tang">Tăng lên</option>
+                            <option value="giam">Giảm đi</option>
+                            <option value="khongdoi">Không đổi</option>
+                        </select>
+                    </div>
+                    
+                    <div class="task-box orange">
+                        <p style="font-weight: bold; margin-bottom: 8px;">2. Khi giữ nguyên Hiệu điện thế (sức bơm), nếu tăng Điện trở (bóp hẹp ống lại), Cường độ sẽ:</p>
+                        <select style="max-width: 250px;">
+                            <option value="">-- Chọn dự đoán --</option>
+                            <option value="tang">Tăng lên</option>
+                            <option value="giam">Giảm đi</option>
+                            <option value="khongdoi">Không đổi</option>
+                        </select>
+                    </div>
+
+                    <button onclick="toggleStep(2)" class="btn btn-blue mt-4">Lưu dự đoán & Bắt đầu</button>
+                </div>
+            </div>
+
+            <!-- Bước 2 -->
+            <div id="step-2-card" class="card">
+                <button onclick="toggleStep(2)" class="card-btn">
+                    <span class="card-title-wrap">
+                        <span class="card-badge">2</span> Thực hành & Ghi chép số liệu
+                    </span>
+                    <svg class="icon-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                    <svg class="icon-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="card-content">
+                    <div class="grid-2">
+                        
+                        <!-- Bảng A -->
+                        <div>
+                            <div style="font-size: 1.1rem; font-weight: bold; color: #1d4ed8; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                                Thí nghiệm A: Khảo sát I theo U
+                            </div>
+                            <p style="background: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 15px;">
+                                Kéo Điện trở về <span class="text-orange">10 &Omega;</span> và GIỮ NGUYÊN. Lần lượt kéo thanh trượt U theo bảng:
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table-a">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-center">Lần</th>
+                                            <th>U (V)</th>
+                                            <th>I (A)</th>
+                                            <th>Độ sáng đèn</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <!-- Đã bổ sung thêm lựa chọn Sáng trưng vào các Option -->
+                                        <tr><td class="text-center">1</td><td class="text-blue">2 V</td><td><input type="number" step="0.01" data-u="2" class="input-i-a text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">2</td><td class="text-blue">4 V</td><td><input type="number" step="0.01" data-u="4" class="input-i-a text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">3</td><td class="text-blue">6 V</td><td><input type="number" step="0.01" data-u="6" class="input-i-a text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">4</td><td class="text-blue">8 V</td><td><input type="number" step="0.01" data-u="8" class="input-i-a text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">5</td><td class="text-blue">10 V</td><td><input type="number" step="0.01" data-u="10" class="input-i-a text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button onclick="drawChartA()" class="btn btn-light-blue">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                                Vẽ đồ thị I theo U
+                            </button>
+                            <div id="wrapper-a" class="chart-wrapper">
+                                <canvas id="canvasA"></canvas>
+                                <div id="eq-a" class="fit-equation blue"></div>
+                            </div>
+                        </div>
+
+                        <!-- Bảng B -->
+                        <div>
+                            <div style="font-size: 1.1rem; font-weight: bold; color: #c2410c; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                                Thí nghiệm B: Khảo sát I theo R
+                            </div>
+                            <p style="background: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 0.9rem; margin-bottom: 15px;">
+                                Kéo Hiệu điện thế về <span class="text-blue">12 V</span> và GIỮ NGUYÊN. Lần lượt kéo thanh trượt R theo bảng:
+                            </p>
+                            <div class="table-responsive">
+                                <table class="table-b">
+                                    <thead>
+                                        <tr>
+                                            <th class="text-center">Lần</th>
+                                            <th>R (&Omega;)</th>
+                                            <th>I (A)</th>
+                                            <th>Độ sáng đèn</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr><td class="text-center">1</td><td class="text-orange">4 &Omega;</td><td><input type="number" step="0.01" data-r="4" class="input-i-b text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">2</td><td class="text-orange">6 &Omega;</td><td><input type="number" step="0.01" data-r="6" class="input-i-b text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">3</td><td class="text-orange">8 &Omega;</td><td><input type="number" step="0.01" data-r="8" class="input-i-b text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">4</td><td class="text-orange">12 &Omega;</td><td><input type="number" step="0.01" data-r="12" class="input-i-b text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                        <tr><td class="text-center">5</td><td class="text-orange">24 &Omega;</td><td><input type="number" step="0.01" data-r="24" class="input-i-b text-green"></td><td><select><option>Tối</option><option>Sáng yếu</option><option>Sáng vừa</option><option>Sáng rõ</option><option>Sáng trưng</option><option>Cháy đèn</option></select></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <button onclick="drawChartB()" class="btn btn-light-orange">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                                Vẽ đồ thị I theo R
+                            </button>
+                            <div id="wrapper-b" class="chart-wrapper">
+                                <canvas id="canvasB"></canvas>
+                                <div id="eq-b" class="fit-equation orange"></div>
+                            </div>
+                        </div>
+
+                    </div>
+                    
+                    <div class="flex justify-end mt-6">
+                        <button onclick="toggleStep(3)" class="btn btn-green">Hoàn thành đo đạc & Rút ra kết luận</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bước 3 -->
+            <div id="step-3-card" class="card">
+                <button onclick="toggleStep(3)" class="card-btn">
+                    <span class="card-title-wrap">
+                        <span class="card-badge">3</span> Kết luận vật lí về mối liên hệ giữa U & I
+                    </span>
+                    <svg class="icon-up" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+                    <svg class="icon-down" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="card-content">
+                    <div class="result-box">
+                        <div class="result-title">Kết luận từ mô phỏng:</div>
+                        <ul class="result-list">
+                            <li>
+                                <span class="check-icon">✓</span>
+                                <span><strong>Bản chất Cường độ dòng điện:</strong> Đặc trưng cho độ mạnh yếu của dòng điện. Dòng điện càng mạnh thì hạt electron (giọt nước) dịch chuyển càng nhiều</span>
+                            </li>
+                            <li>
+                                <span class="check-icon">✓</span>
+                                <span><strong>Mối liên hệ với Hiệu điện thế:</strong> Với vật dẫn cố định (R không đổi), Cường độ dòng điện (I) <strong>tỉ lệ thuận</strong> với Hiệu điện thế (U). <i>(Bơm càng khỏe &rightarrow; nước chảy càng xiết)</i></span>
+                            </li>
+                            <li>
+                                <span class="check-icon">✓</span>
+                                <span><strong>Mối liên hệ với Điện trở:</strong> Với cùng một hiệu điện thế (U không đổi), Cường độ dòng điện (I) <strong>tỉ lệ nghịch</strong> với Điện trở (R). <i>(Ống càng hẹp &rightarrow; nước chảy càng yếu)</i></span>
+                            </li>
+                        </ul>
+                        <div class="formula-box">
+                            <div style="font-size: 0.9rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;">Công thức tổng quát về mối liên hệ giữa U & I</div>
+                            <div class="formula-text">I = <span style="color: #2563eb;">U</span> / <span style="color: #ea580c;">R</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const voltageSlider = document.getElementById('voltage-slider');
+        const resistanceSlider = document.getElementById('resistance-slider');
+        const voltageDisplay = document.getElementById('voltage-display');
+        const resistanceDisplay = document.getElementById('resistance-display');
+        const currentDisplay = document.getElementById('current-display');
+        const pipeBottleneck = document.getElementById('pipe-bottleneck');
+        const waterContainer = document.getElementById('water-container');
+        const bulbGlow = document.getElementById('bulb-glow');
+        const bulbSvg = document.getElementById('bulb-svg');
+        const bulbStatus = document.getElementById('bulb-status');
+
+        // Tạo hạt nước cho ống
+        for (let i = 0; i < 15; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'water-particle';
+            particle.style.top = `${Math.random() * 70 + 10}%`;
+            particle.style.left = `${Math.random() * 100}%`;
+            particle.style.animationDelay = `-${Math.random() * 2}s`;
+            waterContainer.appendChild(particle);
+        }
+        const waterParticles = document.querySelectorAll('.water-particle');
+
+        // Hàm cập nhật trạng thái điện & giao diện
+        function updateSimulation() {
+            const voltage = parseFloat(voltageSlider.value);
+            const resistance = parseFloat(resistanceSlider.value);
+            
+            // Tính toán (Sai số ngẫu nhiên +/- 4% để học sinh vẽ đồ thị thực nghiệm)
+            const safeResistance = resistance <= 0 ? 0.1 : resistance;
+            let theoreticalCurrent = voltage / safeResistance;
+            let current = 0;
+            if (voltage > 0) {
+                const relativeError = 1 + (Math.random() * 0.08 - 0.04);
+                const absoluteError = (Math.random() * 0.02 - 0.01);
+                current = theoreticalCurrent * relativeError + absoluteError;
+            }
+            current = Math.max(0, parseFloat(current.toFixed(2))); // Không cho âm, làm tròn 2 số
+            
+            // Update Text UI
+            voltageDisplay.innerText = `${voltage} V`;
+            resistanceDisplay.innerHTML = `${resistance} &Omega;`;
+            currentDisplay.innerText = `${current.toFixed(2)} A`;
+
+            // Update ống nước (bóp ống)
+            const pipeWidth = Math.max(10, 100 - (resistance * 3));
+            pipeBottleneck.style.width = `${100 - pipeWidth}%`;
+
+            // Xử lý logic hiển thị BÓNG ĐÈN (2.5A tương ứng với độ sáng cực đại 100%)
+            const maxSafeCurrent = 3.0; // Mốc quá tải
+            const isDanger = current >= maxSafeCurrent;
+            const brightness = Math.min(1, current / 2.5); // Giới hạn max là 1
+            const brightnessPercent = Math.round(brightness * 100); 
+            const animationDuration = current > 0 ? Math.max(0.1, 3 / current) : 0;
+
+            // Chạy hiệu ứng nước
+            waterParticles.forEach(p => {
+                p.style.animationDuration = animationDuration > 0 ? `${animationDuration}s` : '0s';
+                p.style.opacity = current > 0 ? (0.3 + brightness * 0.7) : 0;
+            });
+
+            // Giao diện cảnh báo khi cháy đèn
+            const alertSvg = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+
+            if (current === 0) {
+                // Tắt đèn hoàn toàn
+                bulbGlow.style.opacity = 0;
+                bulbGlow.style.backgroundColor = '#fbbf24';
+                bulbGlow.style.transform = `scale(1)`;
+                bulbSvg.style.stroke = '#475569';
+                bulbSvg.style.fill = 'transparent';
+                bulbSvg.style.opacity = 0.3;
+                bulbStatus.innerHTML = '<span class="status-off">Đèn tắt (0%)</span>';
+                
+            } else if (isDanger) {
+                // Trạng thái Nguy hiểm
+                bulbGlow.style.backgroundColor = '#ef4444';
+                bulbGlow.style.opacity = brightness * 0.6 + 0.2;
+                bulbGlow.style.transform = `scale(${1 + brightness * 0.5})`;
+                bulbSvg.style.stroke = '#fca5a5';
+                bulbSvg.style.fill = '#ef4444';
+                bulbSvg.style.opacity = 0.4 + brightness * 0.6;
+                bulbStatus.innerHTML = `<span class="status-danger">${alertSvg} CHÁY ĐÈN! (Quá tải)</span>`;
+                
+            } else {
+                // Trạng thái Sáng bình thường (Được phân chia mức độ rõ ràng)
+                bulbGlow.style.backgroundColor = '#fbbf24';
+                bulbGlow.style.opacity = brightness * 0.6 + 0.2;
+                bulbGlow.style.transform = `scale(${1 + brightness * 0.5})`;
+                bulbSvg.style.stroke = '#fef3c7';
+                bulbSvg.style.fill = '#fbbf24';
+                bulbSvg.style.opacity = 0.4 + brightness * 0.6;
+                
+                // Đánh giá mức độ sáng bằng chữ
+                let text = '';
+                if (current < 0.25) text = 'Tối';
+                else if (current < 0.55) text = 'Sáng yếu';
+                else if (current < 0.75) text = 'Sáng vừa';
+                else if (current < 1.1) text = 'Sáng rõ';
+                else text = 'Sáng trưng';
+                
+                bulbStatus.innerHTML = `<span class="status-on">${text} (Độ sáng: ${brightnessPercent}%)</span>`;
+            }
+        }
+
+        // Lắng nghe sự kiện kéo thanh trượt
+        voltageSlider.addEventListener('input', updateSimulation);
+        resistanceSlider.addEventListener('input', updateSimulation);
+        updateSimulation(); // Chạy lần đầu
+
+        // Toggle Tabs (Accordion)
+        function toggleStep(stepNum) {
+            for (let i = 1; i <= 3; i++) {
+                const card = document.getElementById(`step-${i}-card`);
+                if (!card) continue;
+                if (i === stepNum) {
+                    card.classList.toggle('active');
+                } else {
+                    card.classList.remove('active');
+                }
+            }
+        }
+
+        // ================= THUẬT TOÁN VẼ ĐỒ THỊ BẰNG CANVAS =================
+        function drawOfflineChart(canvasId, dataPoints, fitPoints, xMax, yMax, xLabel, yLabel, dataColor, fitColor) {
+            const canvas = document.getElementById(canvasId);
+            const wrapper = canvas.parentElement;
+            
+            // Xóa nội dung Canvas cũ và set kích thước cho nét trên màn hình HD
+            const dpr = window.devicePixelRatio || 1;
+            const rect = wrapper.getBoundingClientRect();
+            // Lấy width thực tế của container (trừ viền/padding)
+            const cw = rect.width - 32; // 32 = 16px padding mỗi bên của wrapper
+            const ch = 300;
+            
+            canvas.width = cw * dpr;
+            canvas.height = ch * dpr;
+            canvas.style.width = `${cw}px`;
+            canvas.style.height = `${ch}px`;
+            
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            
+            const paddingX = 50;
+            const paddingY = 40;
+            
+            // Hàm tính tọa độ vẽ
+            const scaleX = x => paddingX + (x / xMax) * (cw - paddingX - 20);
+            const scaleY = y => ch - paddingY - (y / yMax) * (ch - paddingY - 20);
+            
+            // Vẽ nền và trục
+            ctx.clearRect(0, 0, cw, ch);
+            ctx.beginPath();
+            ctx.moveTo(paddingX, 20);
+            ctx.lineTo(paddingX, ch - paddingY);
+            ctx.lineTo(cw - 20, ch - paddingY);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Tên trục
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(xLabel, cw / 2 + 10, ch - 10);
+            ctx.save();
+            ctx.translate(15, ch / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText(yLabel, 0, 0);
+            ctx.restore();
+            
+            // Lưới X (Grid)
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.font = '12px sans-serif';
+            for (let i = 0; i <= xMax; i += (xMax/5)) {
+                const sx = scaleX(i);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(sx, 20, 1, ch - paddingY - 20);
+                ctx.fillStyle = '#64748b';
+                ctx.fillText(Math.round(i*10)/10, sx, ch - paddingY + 5);
+            }
+            
+            // Lưới Y (Grid)
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            for (let i = 0; i <= yMax; i += (yMax/5)) {
+                const sy = scaleY(i);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(paddingX, sy, cw - paddingX - 20, 1);
+                ctx.fillStyle = '#64748b';
+                ctx.fillText(i.toFixed(1), paddingX - 8, sy);
+            }
+            
+            // Vẽ đường Fit Line
+            ctx.beginPath();
+            ctx.moveTo(scaleX(fitPoints[0].x), scaleY(fitPoints[0].y));
+            for (let i = 1; i < fitPoints.length; i++) {
+                ctx.lineTo(scaleX(fitPoints[i].x), scaleY(fitPoints[i].y));
+            }
+            ctx.strokeStyle = fitColor;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Vẽ các điểm số liệu (Học sinh nhập)
+            ctx.fillStyle = dataColor;
+            dataPoints.forEach(p => {
+                ctx.beginPath();
+                ctx.arc(scaleX(p.x), scaleY(p.y), 5, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // Logic rút trích dữ liệu A
+        function drawChartA() {
+            const inputs = document.querySelectorAll('.input-i-a');
+            const dataPoints = [];
+            let sumXY = 0, sumX2 = 0;
+            
+            inputs.forEach(input => {
+                const x = parseFloat(input.dataset.u);
+                const y = parseFloat(input.value);
+                if (!isNaN(y)) {
+                    dataPoints.push({x, y});
+                    sumXY += x * y;
+                    sumX2 += x * x;
+                }
+            });
+
+            if (dataPoints.length === 0) {
+                alert('Vui lòng nhập số liệu (Cường độ dòng điện I) trước khi vẽ đồ thị!');
+                return;
+            }
+
+            // Fit tuyến tính
+            const m = sumX2 === 0 ? 0 : sumXY / sumX2;
+            const fitPoints = [{x: 0, y: 0}, {x: 12, y: m * 12}];
+            
+            document.getElementById('wrapper-a').classList.add('show');
+            document.getElementById('eq-a').innerText = `Hàm xu hướng: I = ${m.toFixed(3)} * U`;
+
+            let maxY = Math.max(...dataPoints.map(p => p.y), m * 12, 1.0);
+            maxY = Math.ceil(maxY * 1.2 * 10) / 10; // Margin 20%
+
+            drawOfflineChart('canvasA', dataPoints, fitPoints, 12, maxY, 'Hiệu điện thế U (V)', 'Cường độ dòng điện I (A)', '#ef4444', '#3b82f6');
+        }
+
+        // Logic rút trích dữ liệu B
+        function drawChartB() {
+            const inputs = document.querySelectorAll('.input-i-b');
+            const dataPoints = [];
+            let sumXY = 0;
+            
+            inputs.forEach(input => {
+                const x = parseFloat(input.dataset.r);
+                const y = parseFloat(input.value);
+                if (!isNaN(y)) {
+                    dataPoints.push({x, y});
+                    sumXY += x * y;
+                }
+            });
+
+            if (dataPoints.length === 0) {
+                alert('Vui lòng nhập số liệu (Cường độ dòng điện I) trước khi vẽ đồ thị!');
+                return;
+            }
+
+            // Fit đồ thị tỉ lệ nghịch
+            const k = sumXY / dataPoints.length;
+            const fitPoints = [];
+            for(let x = 2; x <= 26; x += 0.5) {
+                fitPoints.push({x: x, y: k / x});
+            }
+
+            document.getElementById('wrapper-b').classList.add('show');
+            document.getElementById('eq-b').innerText = `Hàm xu hướng: I = ${k.toFixed(2)} / R`;
+
+            let maxY = Math.max(...dataPoints.map(p => p.y), k/2, 3.0);
+            maxY = Math.ceil(maxY * 1.2 * 10) / 10;
+
+            drawOfflineChart('canvasB', dataPoints, fitPoints, 26, maxY, 'Điện trở R (Ω)', 'Cường độ dòng điện I (A)', '#ef4444', '#ea580c');
+        }
+        
+        // Cập nhật lại đồ thị nếu resize trình duyệt
+        window.addEventListener('resize', () => {
+            if(document.getElementById('wrapper-a').classList.contains('show')) drawChartA();
+            if(document.getElementById('wrapper-b').classList.contains('show')) drawChartB();
+        });
+    </script>
+</body>
+</html>
